@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Svita il Legno · F2 Frontend React + TypeScript</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{background:#fff;color:#222;font-family:'IBM Plex Sans',-apple-system,'Segoe UI',sans-serif;line-height:1.6;margin:0;padding:32px 20px 60px}
+main{max-width:860px;margin:0 auto}
+h1{font-size:30px;margin:0 0 4px;color:#222}
+.sub{color:#6a6a6a;margin:0 0 24px}
+h2{color:#e6a817;border-bottom:2px solid #e6a817;padding-bottom:4px;margin:34px 0 12px;font-size:21px}
+h3{margin:22px 0 6px;font-size:16.5px}
+p{margin:8px 0}
+code{font-family:'IBM Plex Mono',Consolas,monospace;background:#f0ede8;color:#8b4513;padding:1px 5px;border-radius:3px;font-size:.92em}
+pre{font-family:'IBM Plex Mono',Consolas,monospace;background:#fffdf0;border-left:3px solid #e6a817;padding:12px 14px;overflow-x:auto;font-size:13px;line-height:1.5;margin:10px 0}
+pre code{background:none;color:#222;padding:0}
+.k{color:#b8860b;font-weight:bold}.s{color:#2e7d32}.n{color:#b85c00}.v{color:#6a1b9a;font-style:italic}.c{color:#6a6a6a;font-style:italic}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}
+thead th{background:#e6a817;color:#fff;text-align:left;padding:7px 9px}
+td{border-bottom:1px solid #e8e2d0;padding:6px 9px;vertical-align:top}
+.label{display:inline-block;background:#f5edd8;border-radius:3px;padding:0 7px;font-size:12px;font-weight:600;color:#6b4e00;margin-right:6px}
+.flag{color:#1565c0;font-weight:600}
+.warn{background:#fff8e1;border-left:4px solid #e6a817;padding:9px 13px;margin:12px 0}
+.ok{background:#e8f5e9;border-left:4px solid #2e7d32;padding:9px 13px;margin:12px 0}
+ul,ol{margin:8px 0 8px 22px;padding:0}li{margin:3px 0}
+footer{margin-top:40px;color:#6a6a6a;font-size:13px;border-top:1px solid #e8e2d0;padding-top:10px}
+@media print{body{padding:0}pre{white-space:pre-wrap}h2,h3,pre,table,.warn,.ok,li{break-inside:avoid}}
+</style></head><body><main>
+<h1>Svita il Legno · F2 Frontend React + TypeScript</h1><p class="sub">Motore in TypeScript, gioco su canvas, intreccio, test e collaudo</p>
+
+<div class="ok"><b>Sintesi.</b> Frontend React 18 + Vite 5 + TypeScript strict: il motore è portato 1:1 in TypeScript, il gioco gira su canvas (Strada, aiuto dopo 3 errori, ritorno a un punto utile, annulla) e disegna anche l'intreccio con le toppe. <b>21 test Vitest verdi</b>, e una partita automatica con click reali del mouse vince tutti i <b>15 livelli</b>, anche con il backend attivo.</div>
+
+<h2>1. Struttura</h2>
+<pre><code>frontend/src/
+  engine/   types.ts, engine.ts, weave.ts          <span class="c">regole, solver, toppe dell'intreccio</span>
+  game/     controller.ts, sprites.ts, audio.ts, solving.ts
+  ui/       Hud, BottomBar, Overlays                <span class="c">markup React</span>
+  levels.ts App.tsx main.tsx styles.css
+frontend/tests/   engine.test.ts                    <span class="c">Vitest</span>
+frontend/e2e/     play_all.py, with_backend.py      <span class="c">Playwright (Python)</span></code></pre>
+
+<h2>2. Ruolo di React e del controller</h2>
+<p>React rende la struttura (barra, menu, vittoria) una volta sola e monta il <code>GameController</code> in un effetto; il controller pilota canvas e testi in modo imperativo, fuori dal ciclo di rendering. È una scelta voluta: il ciclo di disegno a 60 fps e la fisica dei pezzi non devono passare dallo stato di React.</p>
+<div class="warn"><b>Compromesso:</b> l'interfaccia non è reattiva nel senso di React (nessuno stato React). Il vantaggio è la fedeltà al gioco già collaudato; il costo è che la logica dell'interfaccia vive nel controller e non in componenti piccoli. Se il progetto crescerà (profilo utente, classifiche), conviene spostare menu e vittoria in componenti con stato.</div>
+
+<h2>3. Calcolo della strada</h2>
+<ol>
+<li>Alla partenza di un livello la soluzione incorporata riempie una cache (stato &rarr; mosse rimanenti).</li>
+<li>Dopo ogni mossa: se lo stato è in cache, nessun calcolo; altrimenti si chiede la strada.</li>
+<li>Se il backend risponde (<code>/api/health</code>), si usa <code>POST /api/levels/{id}/route</code>; altrimenti, o in caso di errore, il solver TypeScript lavora a fette di 7 ms tra un frame e l'altro, senza bloccare l'interfaccia.</li>
+<li>Se da uno stato non esiste strada compare l'avviso di vicolo cieco; con una ricerca binaria sulla cronologia si trova l'ultimo punto ancora risolvibile e si propone di tornarci.</li>
+</ol>
+<p>Nella build per Pages (<code>--mode pages</code>) la variabile <code>__STATIC_ONLY__</code> disattiva del tutto le chiamate al backend.</p>
+
+<h2>4. Rendering dell'intreccio</h2>
+<pre><code><span class="k">for</span> <span class="v">patch</span> <span class="k">of</span> patches:          <span class="c">// coppie (a sopra b) con a &lt; b</span>
+  <span class="k">if</span> a o b non sono fermi (<span class="s">'rigid'</span>): <span class="k">continue</span>
+  clip = intersezione convessa(a, b)  <span class="c">// Sutherland-Hodgman, calcolata una volta a inizio livello</span>
+  ridisegna lo sprite di a dentro clip
+  ridisegna le viti di a ancora ferme</code></pre>
+<p>Durante oscillazione o caduta le toppe sono saltate: il pezzo si muove e l'ordine ciclico non è più disegnabile con un ritaglio fisso. Un pezzo che oscilla o cade è comunque in movimento e torna rigido solo quando si ferma; non ho misurato quanto questo salto si noti in gioco.</p>
+<div class="warn"><b>Limite noto:</b> ho controllato l'intreccio sul livello 15 con uno zoom; le altre schermate dei livelli Maestro non sono state ispezionate una per una. Se vedi un incrocio che non torna, indicami livello e coppia di assi.</div>
+
+<h2>5. Livelli</h2>
+<table><thead><tr><th>Fascia</th><th>Livelli</th><th>Assi</th><th>Mosse</th></tr></thead><tbody>
+<tr><td>Facile</td><td>1&ndash;3</td><td>4&ndash;5</td><td>9&ndash;10</td></tr>
+<tr><td>Medio</td><td>4&ndash;6</td><td>5&ndash;6</td><td>12&ndash;14</td></tr>
+<tr><td>Difficile</td><td>7&ndash;8</td><td>7</td><td>16</td></tr>
+<tr><td>Esperto</td><td>9&ndash;10</td><td>8&ndash;9</td><td>18&ndash;20</td></tr>
+<tr><td>Maestro (intreccio)</td><td>11&ndash;15</td><td>6&ndash;8</td><td>14&ndash;18</td></tr>
+</tbody></table>
+<p>Due fori di parcheggio liberi in ogni livello; una vite spostata resta bloccata. I livelli Maestro sono stati scartati se avevano meno del 40% di mosse obbligate (un livello a 8 assi generato è stato escluso per questo).</p>
+
+<h2>6. Come eseguirlo</h2>
+<pre><code>cd frontend
+npm install
+npm run dev            <span class="c"># http://localhost:5173, /api inoltrato a 8090</span>
+npm test               <span class="c"># 21 test Vitest</span>
+npm run build          <span class="c"># dist/ (con backend)</span>
+npm run build:pages    <span class="c"># dist/ statico per GitHub Pages</span>
+python3 e2e/play_all.py            <span class="c"># gioca i 15 livelli con click reali</span>
+python3 e2e/with_backend.py        <span class="c"># verifica le chiamate REST</span></code></pre>
+
+<h2>7. Risultati dei controlli</h2>
+<table><thead><tr><th>Controllo</th><th>Esito</th></tr></thead><tbody>
+<tr><td><code>tsc --noEmit</code> (strict)</td><td>nessun errore</td></tr>
+<tr><td>Vitest: parità con il riferimento, soluzioni, cicli, ritaglio</td><td>21/21</td></tr>
+<tr><td>Partita automatica, solo frontend</td><td>15/15 livelli vinti, mosse attese, 0 errori console</td></tr>
+<tr><td>Partita automatica, con backend</td><td>15/15, 0 errori console; <code>/route</code> chiamato davvero</td></tr>
+</tbody></table>
+<div class="warn"><b>Non verificato:</b> il comportamento su iPhone reale della nuova versione React (la versione precedente era stata confermata da te nell'app Claude). Il collaudo automatico usa Chrome con viewport 430&times;900 e mouse, non il tocco.</div>
+
+<footer>Svita il Legno · progetto <code>svita-il-legno</code> · guida generata il 15/12/2026</footer>
+</main></body></html>

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+target/
+*.log
+__pycache__/
+tools/wv/*.log
+.DS_Store
+e2e/*.png
+backend/src/main/resources/static/

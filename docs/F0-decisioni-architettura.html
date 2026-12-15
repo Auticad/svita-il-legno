@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Svita il Legno · F0 Decisioni e architettura</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{background:#fff;color:#222;font-family:'IBM Plex Sans',-apple-system,'Segoe UI',sans-serif;line-height:1.6;margin:0;padding:32px 20px 60px}
+main{max-width:860px;margin:0 auto}
+h1{font-size:30px;margin:0 0 4px;color:#222}
+.sub{color:#6a6a6a;margin:0 0 24px}
+h2{color:#e6a817;border-bottom:2px solid #e6a817;padding-bottom:4px;margin:34px 0 12px;font-size:21px}
+h3{margin:22px 0 6px;font-size:16.5px}
+p{margin:8px 0}
+code{font-family:'IBM Plex Mono',Consolas,monospace;background:#f0ede8;color:#8b4513;padding:1px 5px;border-radius:3px;font-size:.92em}
+pre{font-family:'IBM Plex Mono',Consolas,monospace;background:#fffdf0;border-left:3px solid #e6a817;padding:12px 14px;overflow-x:auto;font-size:13px;line-height:1.5;margin:10px 0}
+pre code{background:none;color:#222;padding:0}
+.k{color:#b8860b;font-weight:bold}.s{color:#2e7d32}.n{color:#b85c00}.v{color:#6a1b9a;font-style:italic}.c{color:#6a6a6a;font-style:italic}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}
+thead th{background:#e6a817;color:#fff;text-align:left;padding:7px 9px}
+td{border-bottom:1px solid #e8e2d0;padding:6px 9px;vertical-align:top}
+.label{display:inline-block;background:#f5edd8;border-radius:3px;padding:0 7px;font-size:12px;font-weight:600;color:#6b4e00;margin-right:6px}
+.flag{color:#1565c0;font-weight:600}
+.warn{background:#fff8e1;border-left:4px solid #e6a817;padding:9px 13px;margin:12px 0}
+.ok{background:#e8f5e9;border-left:4px solid #2e7d32;padding:9px 13px;margin:12px 0}
+ul,ol{margin:8px 0 8px 22px;padding:0}li{margin:3px 0}
+footer{margin-top:40px;color:#6a6a6a;font-size:13px;border-top:1px solid #e8e2d0;padding-top:10px}
+@media print{body{padding:0}pre{white-space:pre-wrap}h2,h3,pre,table,.warn,.ok,li{break-inside:avoid}}
+</style></head><body><main>
+<h1>Svita il Legno · F0 Decisioni e architettura</h1><p class="sub">Monorepo React + Spring Boot, motore duplicato verificato per parità, intreccio vero</p>
+
+<div class="ok"><b>Sintesi.</b> Il gioco diventa un monorepo con tre parti: <code>levels/</code> (fonte unica dei livelli in JSON), <code>backend/</code> (Spring Boot 3, Java 21, nessun database) e <code>frontend/</code> (React + Vite + TypeScript). Il motore di gioco esiste due volte, in TypeScript e in Java, e i test dimostrano che danno gli stessi risultati. Su GitHub Pages gira il frontend da solo; il backend aggiunge catalogo, validazione, suggerimenti e (in F3) generazione.</div>
+
+<h2>1. Decisioni prese</h2>
+<table><thead><tr><th>#</th><th>Tema</th><th>Decisione</th></tr></thead><tbody>
+<tr><td>1</td><td>Dove vive il motore</td><td>Opzione C: motore in TypeScript nel frontend <b>e</b> lo stesso motore in Java nel backend</td></tr>
+<tr><td>2</td><td>Cosa mostra Pages</td><td>Il gioco giocabile (motore TypeScript nel browser)</td></tr>
+<tr><td>3</td><td>Cartella e repository</td><td><code>C:\dev\svita-il-legno</code>, repo <code>Auticad/svita-il-legno</code></td></tr>
+<tr><td>4</td><td>Generatore di livelli</td><td>Portato in Java (fase F3)</td></tr>
+<tr><td>5</td><td>Licenza</td><td>Come gli altri progetti; quale sia va ancora confermata (F6)</td></tr>
+<tr><td>6</td><td>Intreccio vero</td><td>Incluso: livelli con ordine di sovrapposizione ciclico (A sopra B, B sopra C, C sopra A)</td></tr>
+</tbody></table>
+<div class="warn"><b>Da confermare:</b> la licenza. Il file non è ancora creato per non assumere una scelta (ad esempio MIT) che non hai indicato.</div>
+
+<h2>2. Struttura del repository</h2>
+<pre><code>svita-il-legno/
+  levels/      <span class="c">levels.json (15 livelli), parity.json (dati di confronto JS/Java/TS)</span>
+  backend/     <span class="c">Spring Boot: motore Java, solver, API REST, test JUnit</span>
+  frontend/    <span class="c">React + Vite + TS: motore TS, gioco su canvas, test Vitest e collaudo e2e</span>
+  tools/       <span class="c">motore JS di riferimento, generatori di livelli, script di verifica</span>
+  docs/        <span class="c">queste guide HTML</span></code></pre>
+<p>I livelli sono letti da <code>levels/levels.json</code> sia dal backend (copiato in <code>classpath:levels/</code> in fase di build) sia dal frontend (import JSON). Un solo file, nessuna deriva possibile tra le due parti.</p>
+
+<h2>3. Perché il motore è duplicato (e come si evita che diverga)</h2>
+<p>Pages ospita solo file statici: senza motore nel browser il gioco non sarebbe giocabile. Il backend però deve poter validare e suggerire. Il rischio di due implementazioni è che divergano; la contromisura è un <b>file di parità</b> generato dal motore JavaScript di riferimento (<code>tools/make_parity.js</code> &rarr; <code>levels/parity.json</code>), contro cui si confrontano Java e TypeScript su ogni passo di ogni livello e sul risultato del solver (stessa strada, stessi nodi espansi).</p>
+<table><thead><tr><th>Controllo</th><th>Java (JUnit)</th><th>TypeScript (Vitest)</th></tr></thead><tbody>
+<tr><td>mosse legali, fori liberi, fori coperti per ogni stato lungo la soluzione</td><td>sì</td><td>sì</td></tr>
+<tr><td>soluzione incorporata valida e vincente</td><td>sì</td><td>sì (15 livelli)</td></tr>
+<tr><td>solver: stesso esito, stessi nodi, stessa strada</td><td>sì</td><td>sì</td></tr>
+</tbody></table>
+
+<h2>4. Modello dell'intreccio</h2>
+<p>Di base, tra due pezzi che si sovrappongono sta sopra quello con indice più alto. Il campo <code>over</code> del livello elenca coppie <code>[sopra, sotto]</code> che rovesciano l'ordine di singole coppie. Con tre pezzi che si incrociano a coppie si ottiene un ciclo vero (A&gt;B&gt;C&gt;A), che nessun ordine totale può rappresentare.</p>
+<ul>
+<li><b>Regole:</b> una vite blocca/fissa solo i pezzi che stanno sotto il suo pezzo; è coperta solo dai pezzi che gli stanno sopra nella relazione per coppia.</li>
+<li><b>Vincolo di generazione:</b> i tre pezzi di un ciclo non devono avere un'intersezione comune (oltre 4 px), altrimenti l'ordine ciclico non sarebbe disegnabile.</li>
+<li><b>Disegno:</b> pezzi disegnati per indice, poi una &laquo;toppa&raquo; per ogni coppia in contrasto: il pezzo che sta sopra è ridisegnato ritagliato sull'intersezione convessa (Sutherland&ndash;Hodgman).</li>
+</ul>
+
+<h2>5. Contratto API (REST, JSON)</h2>
+<table><thead><tr><th>Metodo e percorso</th><th>Scopo</th></tr></thead><tbody>
+<tr><td><code>GET /api/health</code></td><td>stato e numero di livelli</td></tr>
+<tr><td><code>GET /api/levels</code></td><td>elenco sintetico (id, nome, fascia, pezzi, viti, mosse)</td></tr>
+<tr><td><code>GET /api/levels/{id}</code></td><td>livello completo</td></tr>
+<tr><td><code>POST /api/levels/{id}/validate</code></td><td>controlla una sequenza di mosse <code>[[da,a],...]</code></td></tr>
+<tr><td><code>POST /api/levels/{id}/legal</code></td><td>mosse possibili da uno stato <code>{left,occ}</code></td></tr>
+<tr><td><code>POST /api/levels/{id}/hint</code></td><td>prima mossa utile (409 se senza uscita)</td></tr>
+<tr><td><code>POST /api/levels/{id}/route</code></td><td>strada completa con stati intermedi</td></tr>
+</tbody></table>
+<p>Il frontend prova il backend una volta (<code>/api/health</code>); se non risponde, o in build statica per Pages, usa il solver locale. Il gioco non dipende mai dal backend.</p>
+
+<h2>6. Fasi</h2>
+<table><thead><tr><th>Fase</th><th>Contenuto</th><th>Stato</th></tr></thead><tbody>
+<tr><td>F0</td><td>decisioni, architettura, guida</td><td>fatta</td></tr>
+<tr><td>F1</td><td>backend Spring Boot + motore Java + test di parità</td><td>fatta</td></tr>
+<tr><td>F2</td><td>frontend React/TS + intreccio + test</td><td>fatta</td></tr>
+<tr><td>F3</td><td>pipeline livelli: generatore portato in Java</td><td>da fare</td></tr>
+<tr><td>F4</td><td>Docker (multi-stage, Compose, porta 8090)</td><td>da fare</td></tr>
+<tr><td>F5</td><td>qualità: test su iPhone, regressioni</td><td>da fare</td></tr>
+<tr><td>F6</td><td>GitHub, Pages, README, licenza, CI</td><td>da fare</td></tr>
+<tr><td>F7</td><td>opzionali: altri livelli, stelle, PWA</td><td>da fare</td></tr>
+</tbody></table>
+
+<footer>Svita il Legno · progetto <code>svita-il-legno</code> · guida generata il 15/12/2026</footer>
+</main></body></html>

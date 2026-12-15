@@ -1,0 +1,9 @@
+**/node_modules
+**/dist
+**/target
+**/__pycache__
+**/*.log
+.git
+docs
+tools/wv
+frontend/e2e

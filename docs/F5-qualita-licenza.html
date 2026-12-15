@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Svita il Legno · F5 Qualità, licenza e CI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{background:#fff;color:#222;font-family:'IBM Plex Sans',-apple-system,'Segoe UI',sans-serif;line-height:1.6;margin:0;padding:32px 20px 60px}
+main{max-width:860px;margin:0 auto}
+h1{font-size:30px;margin:0 0 4px;color:#222}
+.sub{color:#6a6a6a;margin:0 0 24px}
+h2{color:#e6a817;border-bottom:2px solid #e6a817;padding-bottom:4px;margin:34px 0 12px;font-size:21px}
+h3{margin:22px 0 6px;font-size:16.5px}
+p{margin:8px 0}
+code{font-family:'IBM Plex Mono',Consolas,monospace;background:#f0ede8;color:#8b4513;padding:1px 5px;border-radius:3px;font-size:.92em}
+pre{font-family:'IBM Plex Mono',Consolas,monospace;background:#fffdf0;border-left:3px solid #e6a817;padding:12px 14px;overflow-x:auto;font-size:13px;line-height:1.5;margin:10px 0}
+pre code{background:none;color:#222;padding:0}
+.k{color:#b8860b;font-weight:bold}.s{color:#2e7d32}.n{color:#b85c00}.v{color:#6a1b9a;font-style:italic}.c{color:#6a6a6a;font-style:italic}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}
+thead th{background:#e6a817;color:#fff;text-align:left;padding:7px 9px}
+td{border-bottom:1px solid #e8e2d0;padding:6px 9px;vertical-align:top}
+.label{display:inline-block;background:#f5edd8;border-radius:3px;padding:0 7px;font-size:12px;font-weight:600;color:#6b4e00;margin-right:6px}
+.flag{color:#1565c0;font-weight:600}
+.warn{background:#fff8e1;border-left:4px solid #e6a817;padding:9px 13px;margin:12px 0}
+.ok{background:#e8f5e9;border-left:4px solid #2e7d32;padding:9px 13px;margin:12px 0}
+ul,ol{margin:8px 0 8px 22px;padding:0}li{margin:3px 0}
+footer{margin-top:40px;color:#6a6a6a;font-size:13px;border-top:1px solid #e8e2d0;padding-top:10px}
+@media print{body{padding:0}pre{white-space:pre-wrap}h2,h3,pre,table,.warn,.ok,li{break-inside:avoid}}
+</style></head><body><main>
+<h1>Svita il Legno · F5 Qualità, licenza e CI</h1><p class="sub">Licenza MIT, README, workflow GitHub Actions, verifica della build per Pages</p>
+
+<div class="ok"><b>Sintesi.</b> Licenza MIT (stesso testo e titolare degli altri progetti), README aggiornato con immagini, due workflow GitHub Actions (CI e Pages) e un controllo dedicato alla build per GitHub Pages: servita sotto <code>/svita-il-legno/</code>, 15 livelli su 15 vinti, nessuna richiesta a <code>/api</code>, nessun errore in console.</div>
+
+<h2>1. Licenza</h2>
+<p><b>MIT</b>, <code>Copyright (c) 2026 Pietro Cammise</code>, file <code>LICENSE</code> nella radice. Il testo è lo stesso del progetto Oloide.</p>
+
+<h2>2. Controlli automatici (CI)</h2>
+<table><thead><tr><th>Lavoro</th><th>Contenuto</th></tr></thead><tbody>
+<tr><td><code>backend</code></td><td>Java 21, <code>mvn test</code>: 15 test (parità con il motore JavaScript, generatore, API, CORS)</td></tr>
+<tr><td><code>frontend</code></td><td>Node 22, <code>npm ci</code>, typecheck strict, 21 test Vitest, build normale e build per Pages</td></tr>
+<tr><td><code>docker</code></td><td>costruzione dell'immagine, avvio e interrogazione di <code>/api/health</code></td></tr>
+</tbody></table>
+<p>I due file stanno in <code>github-workflows/</code> e non in <code>.github/workflows/</code>: gli strumenti remoti che uso trattano la cartella <code>.github</code> come protetta e non permettono di scriverci. Vanno copiati a mano (comando nel README) prima del primo push.</p>
+<p>Il workflow <code>pages.yml</code> pubblica <code>frontend/dist</code> (build <code>--mode pages</code>, base <code>/svita-il-legno/</code>) a ogni push su <code>main</code>.</p>
+<div class="warn"><b>Non verificato:</b> i file YAML sono validi come sintassi, ma non sono mai stati eseguiti da GitHub. Le versioni delle azioni (<code>checkout@v4</code>, <code>setup-java@v4</code>, <code>setup-node@v4</code>, <code>configure-pages@v5</code>, <code>upload-pages-artifact@v3</code>, <code>deploy-pages@v4</code>) sono quelle in uso al momento della scrittura: al primo errore controlla per prima cosa queste.</div>
+
+<h2>3. Verifica della build per Pages</h2>
+<pre><code>cd frontend
+npm run build:pages
+python3 e2e/pages_check.py            <span class="c"># serve dist sotto /svita-il-legno/ e gioca i 15 livelli</span></code></pre>
+<p>Esito: 15 livelli vinti, richieste a <code>/api</code>: nessuna, risposte HTTP 400 o superiori: nessuna, errori in console: nessuno. Lo stesso script produce le immagini del README (<code>docs/img/</code>).</p>
+
+<h2>4. Riepilogo dei test</h2>
+<table><thead><tr><th>Strato</th><th>Strumento</th><th>Esito</th></tr></thead><tbody>
+<tr><td>Backend</td><td>JUnit</td><td>15 test, 0 errori</td></tr>
+<tr><td>Frontend</td><td>Vitest + tsc strict</td><td>21 test, 0 errori di tipo</td></tr>
+<tr><td>Gioco con backend</td><td>Playwright, click reali</td><td>15/15 livelli, anche servito dal jar</td></tr>
+<tr><td>Gioco su Pages</td><td>Playwright, click reali</td><td>15/15 livelli, nessuna chiamata a /api</td></tr>
+</tbody></table>
+
+<h2>5. Dispositivi reali</h2>
+<p>Hai riferito che sull'iPhone <b>per ora l'app funziona</b>. Non so quale versione hai provato (il lanciatore sul Desktop apre la vecchia versione HTML). La versione React non è stata provata da me su un iPhone reale: i miei collaudi usano Chrome con finestra 430&times;900. Quando la pubblicazione su Pages è attiva, apri l'indirizzo dall'iPhone e prova un livello Maestro con l'intreccio, che è la parte con più rischio di differenze di disegno.</p>
+
+<footer>Svita il Legno · documentazione di fase · licenza MIT</footer></main></body></html>

@@ -1,0 +1,12 @@
+# Avvio:  docker compose up --build   poi apri http://localhost:8090
+services:
+  svita:
+    build: .
+    image: svita-il-legno:latest
+    ports:
+      - "8090:8090"
+    environment:
+      PORT: "8090"
+      # origini consentite dal CORS (di base solo localhost e GitHub Pages)
+      # SVITA_CORS_ORIGIN_PATTERNS: "http://localhost:*,https://auticad.github.io"
+    restart: unless-stopped

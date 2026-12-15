@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Svita il Legno · F4 Docker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{background:#fff;color:#222;font-family:'IBM Plex Sans',-apple-system,'Segoe UI',sans-serif;line-height:1.6;margin:0;padding:32px 20px 60px}
+main{max-width:860px;margin:0 auto}
+h1{font-size:30px;margin:0 0 4px;color:#222}
+.sub{color:#6a6a6a;margin:0 0 24px}
+h2{color:#e6a817;border-bottom:2px solid #e6a817;padding-bottom:4px;margin:34px 0 12px;font-size:21px}
+h3{margin:22px 0 6px;font-size:16.5px}
+p{margin:8px 0}
+code{font-family:'IBM Plex Mono',Consolas,monospace;background:#f0ede8;color:#8b4513;padding:1px 5px;border-radius:3px;font-size:.92em}
+pre{font-family:'IBM Plex Mono',Consolas,monospace;background:#fffdf0;border-left:3px solid #e6a817;padding:12px 14px;overflow-x:auto;font-size:13px;line-height:1.5;margin:10px 0}
+pre code{background:none;color:#222;padding:0}
+.k{color:#b8860b;font-weight:bold}.s{color:#2e7d32}.n{color:#b85c00}.v{color:#6a1b9a;font-style:italic}.c{color:#6a6a6a;font-style:italic}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}
+thead th{background:#e6a817;color:#fff;text-align:left;padding:7px 9px}
+td{border-bottom:1px solid #e8e2d0;padding:6px 9px;vertical-align:top}
+.label{display:inline-block;background:#f5edd8;border-radius:3px;padding:0 7px;font-size:12px;font-weight:600;color:#6b4e00;margin-right:6px}
+.flag{color:#1565c0;font-weight:600}
+.warn{background:#fff8e1;border-left:4px solid #e6a817;padding:9px 13px;margin:12px 0}
+.ok{background:#e8f5e9;border-left:4px solid #2e7d32;padding:9px 13px;margin:12px 0}
+ul,ol{margin:8px 0 8px 22px;padding:0}li{margin:3px 0}
+footer{margin-top:40px;color:#6a6a6a;font-size:13px;border-top:1px solid #e8e2d0;padding-top:10px}
+@media print{body{padding:0}pre{white-space:pre-wrap}h2,h3,pre,table,.warn,.ok,li{break-inside:avoid}}
+</style></head><body><main>
+<h1>Svita il Legno · F4 Docker</h1><p class="sub">Immagine unica frontend + backend sulla porta 8090</p>
+
+<div class="ok"><b>Sintesi.</b> Un'unica immagine Docker contiene il frontend compilato e il backend Spring Boot, che serve sia il gioco sia le API sulla porta 8090. File pronti: <code>Dockerfile</code> a tre stadi, <code>docker-compose.yml</code>, <code>.dockerignore</code>. <b>La costruzione dell'immagine non è stata eseguita</b>: in questo ambiente Docker Hub non è raggiungibile. Ho verificato invece gli stessi passaggi senza container (vedi sezione 3); la prima costruzione reale avviene sul tuo PC o nella CI di GitHub.</div>
+
+<h2>1. Dockerfile a tre stadi</h2>
+<table><thead><tr><th>Stadio</th><th>Immagine di base</th><th>Cosa fa</th></tr></thead><tbody>
+<tr><td><code>web</code></td><td><code>node:22-alpine</code></td><td><code>npm ci</code> e <code>npm run build</code> del frontend (usa <code>levels/</code> come fonte unica)</td></tr>
+<tr><td><code>jar</code></td><td><code>maven:3.9-eclipse-temurin-21</code></td><td>copia <code>dist/</code> in <code>backend/src/main/resources/static</code> e crea il jar (<code>-DskipTests</code>: i test girano in CI)</td></tr>
+<tr><td>runtime</td><td><code>eclipse-temurin:21-jre-alpine</code></td><td>utente non privilegiato, porta 8090, <code>HEALTHCHECK</code> su <code>/api/health</code>, memoria al 75% del limite del contenitore</td></tr>
+</tbody></table>
+<p>Il contesto di costruzione è la radice del repository perché servono insieme <code>frontend/</code>, <code>backend/</code> e <code>levels/</code>.</p>
+
+<h2>2. Uso</h2>
+<pre><code>docker compose up --build        <span class="c"># poi http://localhost:8090</span>
+<span class="c"># oppure</span>
+docker build -t svita-il-legno .
+docker run -p 8090:8090 svita-il-legno</code></pre>
+<p>Variabili: <code>PORT</code> (porta, 8090), <code>SVITA_CORS_ORIGIN_PATTERNS</code> (origini consentite per il CORS; di base localhost e GitHub Pages), <code>JAVA_OPTS</code>.</p>
+
+<h2>3. Cosa ho verificato senza Docker</h2>
+<ol>
+<li><code>npm run build</code> del frontend, copia di <code>dist/</code> in <code>static/</code> e <code>mvn package</code>: il jar si crea.</li>
+<li>Avvio del jar con <code>PORT=8099</code>: <code>/</code> risponde 200 con la pagina del gioco, l'asset JavaScript 200, <code>/api/health</code> restituisce <code>{"status":"ok","levels":15}</code>.</li>
+<li>Variabile d'ambiente <code>SVITA_CORS_ORIGIN_PATTERNS</code>: l'origine impostata riceve 200, un'altra origine 403.</li>
+<li>Collaudo end-to-end sul gioco servito dal jar (stesso indirizzo per pagina e API): 15 livelli su 15 vinti con le mosse attese, nessun errore in console.</li>
+</ol>
+<div class="warn"><b>Non verificato:</b> <code>docker build</code>, le dimensioni dell'immagine, l'esito dell'<code>HEALTHCHECK</code> (usa <code>wget</code>, presente nelle immagini Alpine di base ma non provato qui) e <code>docker compose</code>. Il workflow <code>ci.yml</code> contiene un lavoro che costruisce l'immagine, la avvia e interroga <code>/api/health</code>: sarà la prima prova reale.</div>
+
+<h2>4. Scelte</h2>
+<ul>
+<li><b>Immagine unica</b> invece di due contenitori: nessun database, nessun proxy da configurare, stesso indirizzo per pagina e API (niente CORS in uso locale).</li>
+<li><b>Test fuori dall'immagine</b>: la costruzione resta veloce; i test sono nel lavoro <code>backend</code> della CI.</li>
+<li><b>Utente non root</b> nel runtime.</li>
+</ul>
+
+<footer>Svita il Legno · documentazione di fase · licenza MIT</footer></main></body></html>

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Svita il Legno · F1 Backend Spring Boot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{background:#fff;color:#222;font-family:'IBM Plex Sans',-apple-system,'Segoe UI',sans-serif;line-height:1.6;margin:0;padding:32px 20px 60px}
+main{max-width:860px;margin:0 auto}
+h1{font-size:30px;margin:0 0 4px;color:#222}
+.sub{color:#6a6a6a;margin:0 0 24px}
+h2{color:#e6a817;border-bottom:2px solid #e6a817;padding-bottom:4px;margin:34px 0 12px;font-size:21px}
+h3{margin:22px 0 6px;font-size:16.5px}
+p{margin:8px 0}
+code{font-family:'IBM Plex Mono',Consolas,monospace;background:#f0ede8;color:#8b4513;padding:1px 5px;border-radius:3px;font-size:.92em}
+pre{font-family:'IBM Plex Mono',Consolas,monospace;background:#fffdf0;border-left:3px solid #e6a817;padding:12px 14px;overflow-x:auto;font-size:13px;line-height:1.5;margin:10px 0}
+pre code{background:none;color:#222;padding:0}
+.k{color:#b8860b;font-weight:bold}.s{color:#2e7d32}.n{color:#b85c00}.v{color:#6a1b9a;font-style:italic}.c{color:#6a6a6a;font-style:italic}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}
+thead th{background:#e6a817;color:#fff;text-align:left;padding:7px 9px}
+td{border-bottom:1px solid #e8e2d0;padding:6px 9px;vertical-align:top}
+.label{display:inline-block;background:#f5edd8;border-radius:3px;padding:0 7px;font-size:12px;font-weight:600;color:#6b4e00;margin-right:6px}
+.flag{color:#1565c0;font-weight:600}
+.warn{background:#fff8e1;border-left:4px solid #e6a817;padding:9px 13px;margin:12px 0}
+.ok{background:#e8f5e9;border-left:4px solid #2e7d32;padding:9px 13px;margin:12px 0}
+ul,ol{margin:8px 0 8px 22px;padding:0}li{margin:3px 0}
+footer{margin-top:40px;color:#6a6a6a;font-size:13px;border-top:1px solid #e8e2d0;padding-top:10px}
+@media print{body{padding:0}pre{white-space:pre-wrap}h2,h3,pre,table,.warn,.ok,li{break-inside:avoid}}
+</style></head><body><main>
+<h1>Svita il Legno · F1 Backend Spring Boot</h1><p class="sub">Catalogo, motore Java, solver e API REST senza database</p>
+
+<div class="ok"><b>Sintesi.</b> Backend Spring Boot 3.4 (Java 21, Maven) senza database: carica i livelli da JSON, ripete le regole del gioco in Java e le espone via REST. <b>11 test JUnit verdi</b>, tra cui il confronto con il motore JavaScript su tutti i 15 livelli (mosse legali per ogni passo e solver con stessa strada e stessi nodi).</div>
+
+<h2>1. Struttura</h2>
+<pre><code>backend/src/main/java/io/github/auticad/svita/
+  SvitaApplication.java
+  model/    Level, ShapeDef, ScrewDef, Pt             <span class="c">record JSON dei livelli</span>
+  engine/   Geometry, LevelData, State, Legal,
+            Engine, Solver, SolveResult               <span class="c">regole e ricerca</span>
+  service/  LevelCatalog, GameService                 <span class="c">catalogo e casi d'uso</span>
+  web/      LevelController, Dto, CorsConfig          <span class="c">API REST</span></code></pre>
+
+<h2>2. Il motore in Java</h2>
+<ul>
+<li><b>Stato:</b> <code>State(left, occ)</code>, due bitmask: viti già spostate e fori occupati da viti spostate. Chiave di memoizzazione <code>left * 2^30 + occ</code> (fino a 23 viti e 30 fori).</li>
+<li><b>Regole:</b> un pezzo con 2+ viti è rigido, con 1 vite oscilla fino alla posa di riposo, con 0 cade. Una vite spostata resta bloccata (<code>lock</code>).</li>
+<li><b>Ordine per coppia:</b> matrice <code>above[a][b]</code> (di base indice più alto sopra) e override <code>over</code>; da qui <code>upper[h]</code> e il calcolo di fissaggio/blocco.</li>
+<li><b>Solver:</b> ricerca best-first pesata (<code>f = g + 3&middot;h</code>, a parità vince il nodo più vecchio), con tetto sui nodi: esito <code>solved</code>, <code>dead</code> (senza uscita, dimostrato) o <code>cap</code>.</li>
+</ul>
+<p>Le funzioni geometriche (<code>signedDist</code>, <code>centroid</code>, rotazione) sono porting letterale di quelle JavaScript: stessa aritmetica in virgola mobile a doppia precisione, e infatti i risultati coincidono su tutti i dati di parità.</p>
+
+<h2>3. Come eseguirlo</h2>
+<pre><code><span class="c"># test</span>
+cd backend && mvn test
+<span class="c"># avvio sulla porta 8090 (variabile PORT per cambiarla)</span>
+mvn package -DskipTests && java -jar target/svita-il-legno-backend-0.1.0.jar
+curl localhost:8090/api/health
+<span class="c">{"status":"ok","levels":15}</span></code></pre>
+
+<h2>4. Esempio di chiamata</h2>
+<pre><code>POST /api/levels/14/route
+{"left":0,"occ":0}
+
+<span class="c">200 &rarr;</span>
+{"status":"solved","path":[[0,18],[1,19],...],"states":[{"left":1,"occ":262144},...]}</code></pre>
+<p>Le mosse sono coppie <code>[foro di partenza, foro di arrivo]</code>; <code>states</code> riporta lo stato dopo ogni mossa.</p>
+
+<h2>5. Test</h2>
+<table><thead><tr><th>Classe</th><th>Test</th><th>Cosa dimostra</th></tr></thead><tbody>
+<tr><td><code>EngineParityTest</code></td><td>3</td><td>mosse legali identiche al JS; soluzioni incorporate valide; solver con stessa strada e nodi</td></tr>
+<tr><td><code>ApiTest</code></td><td>8</td><td>elenco livelli, 404, validazione di una soluzione e di una mossa illegale, suggerimento, strada, CORS ammesso da localhost e rifiutato da origine sconosciuta</td></tr>
+</tbody></table>
+
+<h2>6. Un difetto trovato nel collaudo</h2>
+<div class="warn">Provando frontend e backend insieme, le chiamate da <code>localhost:4173</code> ricevevano 403: la prima versione del CORS ammetteva solo la porta 5173. Il gioco continuava a funzionare perché ripiega sul solver locale, ma l'integrazione non era reale. Ora le origini ammesse sono un elenco di pattern in <code>application.properties</code> (<code>svita.cors.origin-patterns</code>) e due test coprono il caso.</div>
+
+<h2>7. Limiti attuali</h2>
+<ul>
+<li>Il solver ha un tetto di 200.000 nodi per richiesta: oltre, risponde <code>cap</code> (nessuna garanzia).</li>
+<li>Nessuna autenticazione né limitazione di frequenza: va bene per un gioco locale o dimostrativo, non per un servizio pubblico.</li>
+<li>Il generatore di livelli non è ancora in Java (fase F3).</li>
+</ul>
+
+<footer>Svita il Legno · progetto <code>svita-il-legno</code> · guida generata il 15/12/2026</footer>
+</main></body></html>

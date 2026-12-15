@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Svita il Legno · F3 Generatore di livelli in Java</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{background:#fff;color:#222;font-family:'IBM Plex Sans',-apple-system,'Segoe UI',sans-serif;line-height:1.6;margin:0;padding:32px 20px 60px}
+main{max-width:860px;margin:0 auto}
+h1{font-size:30px;margin:0 0 4px;color:#222}
+.sub{color:#6a6a6a;margin:0 0 24px}
+h2{color:#e6a817;border-bottom:2px solid #e6a817;padding-bottom:4px;margin:34px 0 12px;font-size:21px}
+h3{margin:22px 0 6px;font-size:16.5px}
+p{margin:8px 0}
+code{font-family:'IBM Plex Mono',Consolas,monospace;background:#f0ede8;color:#8b4513;padding:1px 5px;border-radius:3px;font-size:.92em}
+pre{font-family:'IBM Plex Mono',Consolas,monospace;background:#fffdf0;border-left:3px solid #e6a817;padding:12px 14px;overflow-x:auto;font-size:13px;line-height:1.5;margin:10px 0}
+pre code{background:none;color:#222;padding:0}
+.k{color:#b8860b;font-weight:bold}.s{color:#2e7d32}.n{color:#b85c00}.v{color:#6a1b9a;font-style:italic}.c{color:#6a6a6a;font-style:italic}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}
+thead th{background:#e6a817;color:#fff;text-align:left;padding:7px 9px}
+td{border-bottom:1px solid #e8e2d0;padding:6px 9px;vertical-align:top}
+.label{display:inline-block;background:#f5edd8;border-radius:3px;padding:0 7px;font-size:12px;font-weight:600;color:#6b4e00;margin-right:6px}
+.flag{color:#1565c0;font-weight:600}
+.warn{background:#fff8e1;border-left:4px solid #e6a817;padding:9px 13px;margin:12px 0}
+.ok{background:#e8f5e9;border-left:4px solid #2e7d32;padding:9px 13px;margin:12px 0}
+ul,ol{margin:8px 0 8px 22px;padding:0}li{margin:3px 0}
+footer{margin-top:40px;color:#6a6a6a;font-size:13px;border-top:1px solid #e8e2d0;padding-top:10px}
+@media print{body{padding:0}pre{white-space:pre-wrap}h2,h3,pre,table,.warn,.ok,li{break-inside:avoid}}
+</style></head><body><main>
+<h1>Svita il Legno · F3 Generatore di livelli in Java</h1><p class="sub">Porting di gen8.js, parità con il JavaScript, riga di comando</p>
+
+<div class="ok"><b>Sintesi.</b> Il generatore di livelli con intreccio (<code>tools/gen8.js</code>) è stato portato in Java (<code>backend/.../generator/</code>) con una riga di comando. La parità con il JavaScript è verificata sui valori che decidono il risultato: generatore casuale, aree di sovrapposizione, cicli, posizione delle viti, analisi esatta e percorso. 15 test JUnit passano.</div>
+
+<h2>1. Cosa è stato portato</h2>
+<table><thead><tr><th>Classe</th><th>Ruolo</th></tr></thead><tbody>
+<tr><td><code>Mulberry32</code></td><td>generatore pseudo-casuale a 32 bit, identico bit per bit a quello JavaScript</td></tr>
+<tr><td><code>Bar</code></td><td>asse: lunghezza, angolo, centro, numero di viti (2 o 3)</td></tr>
+<tr><td><code>WeaveGenerator</code></td><td>geometria (rettangolo smussato, ritaglio di Sutherland-Hodgman), cicli A&gt;B&gt;C&gt;A senza intersezione comune, posizionamento delle viti e dei fori di parcheggio, analisi esatta, ricerca con raffreddamento simulato, conversione in livello</td></tr>
+<tr><td><code>GeneratorCli</code></td><td>riga di comando: assi, seme, iterazioni, file di uscita</td></tr>
+</tbody></table>
+
+<h2>2. Differenza voluta rispetto al JavaScript</h2>
+<p>Lo script JavaScript ferma la ricerca dopo un tempo e abbassa la temperatura in funzione dell'orologio, quindi due esecuzioni non coincidono. La versione Java usa un <b>numero fisso di iterazioni</b>: a parità di seme e parametri restituisce lo stesso livello. Per questo il confronto con il JavaScript non è fatto sull'intera ricerca ma sulle funzioni che la compongono.</p>
+<div class="warn"><b>Limite:</b> è portata solo la variante con intreccio (<code>gen8</code>). I generatori dei livelli classici (<code>gen4</code>, <code>gen7</code>) restano in JavaScript nella cartella <code>tools/</code>.</div>
+
+<h2>3. Verifica di parità</h2>
+<p><code>node tools/make_gen_parity.js</code> legge le sei disposizioni salvate in <code>tools/wv/</code> ed esporta in <code>levels/generator-parity.json</code> i valori calcolati dal JavaScript. <code>GeneratorParityTest</code> li confronta:</p>
+<ul>
+<li>primi sei valori di quattro semi diversi del generatore casuale (uguaglianza esatta);</li>
+<li>area di sovrapposizione di ogni coppia di assi (tolleranza 0,002) e numero di cicli veri e falsi;</li>
+<li>analisi esatta: numero di fori liberi scelto, punteggio, mosse, mosse obbligate, mosse extra, vicoli ciechi, posizione di ogni vite, intero percorso vincente;</li>
+<li>ricerca riproducibile (stesso seme, stesso punteggio) e soluzione generata che risulta legale e vincente nel motore Java.</li>
+</ul>
+<p>Per ottenere lo stesso risultato numerico si usano <code>StrictMath</code> per seno, coseno ed esponenziale (stessa famiglia di algoritmi di V8) e un arrotondamento equivalente a <code>Math.round</code> di JavaScript. Su queste sei disposizioni i risultati coincidono; non è una garanzia valida per qualsiasi ingresso, ma un'ipotesi controllata su un campione.</p>
+
+<h2>4. Uso</h2>
+<pre><code>cd backend &amp;&amp; mvn -q package -DskipTests
+java -Dloader.main=io.github.auticad.svita.generator.GeneratorCli \
+     -cp target/svita-il-legno-backend-0.1.0.jar \
+     org.springframework.boot.loader.launch.PropertiesLauncher \
+     <span class="n">6 1 3000</span> livello.json</code></pre>
+<p>Argomenti: assi, seme, iterazioni, file, opzionali Fmax (fori liberi massimi, 3) e cicli minimi (1). Il file contiene un livello completo con soluzione incorporata, da aggiungere a <code>levels/levels.json</code>.</p>
+<table><thead><tr><th>Assi</th><th>Seme</th><th>Iterazioni</th><th>Esito misurato</th><th>Tempo</th></tr></thead><tbody>
+<tr><td>6</td><td>1</td><td>3000</td><td>14 viti, 14 mosse, 3 obbligate su 14, 1 ciclo</td><td>circa 1,2 s</td></tr>
+<tr><td>6</td><td>3</td><td>6000</td><td>12 viti, 12 mosse, 5 obbligate su 12, 1 ciclo</td><td>circa 2,4 s</td></tr>
+<tr><td>7</td><td>1</td><td>3000</td><td>nessun livello valido trovato</td><td>&ndash;</td></tr>
+</tbody></table>
+<div class="warn"><b>Aspettativa realistica:</b> con poche iterazioni i livelli sono validi ma poco difficili (3 mosse obbligate su 14). I livelli Maestro del gioco derivano da ricerche molto più lunghe in JavaScript con scarto di quelli con meno del 40% di mosse obbligate. Per livelli di pari qualità servono molte più iterazioni.</div>
+
+<h2>5. Dati</h2>
+<p>Il file <code>pom.xml</code> include <code>generator-parity.json</code> tra le risorse di test; il generatore non dipende da Spring e si può usare come libreria.</p>
+
+<footer>Svita il Legno · documentazione di fase · licenza MIT</footer></main></body></html>

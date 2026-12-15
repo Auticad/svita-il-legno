@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Svita il Legno · F6 GitHub e GitHub Pages</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{background:#fff;color:#222;font-family:'IBM Plex Sans',-apple-system,'Segoe UI',sans-serif;line-height:1.6;margin:0;padding:32px 20px 60px}
+main{max-width:860px;margin:0 auto}
+h1{font-size:30px;margin:0 0 4px;color:#222}
+.sub{color:#6a6a6a;margin:0 0 24px}
+h2{color:#e6a817;border-bottom:2px solid #e6a817;padding-bottom:4px;margin:34px 0 12px;font-size:21px}
+h3{margin:22px 0 6px;font-size:16.5px}
+p{margin:8px 0}
+code{font-family:'IBM Plex Mono',Consolas,monospace;background:#f0ede8;color:#8b4513;padding:1px 5px;border-radius:3px;font-size:.92em}
+pre{font-family:'IBM Plex Mono',Consolas,monospace;background:#fffdf0;border-left:3px solid #e6a817;padding:12px 14px;overflow-x:auto;font-size:13px;line-height:1.5;margin:10px 0}
+pre code{background:none;color:#222;padding:0}
+.k{color:#b8860b;font-weight:bold}.s{color:#2e7d32}.n{color:#b85c00}.v{color:#6a1b9a;font-style:italic}.c{color:#6a6a6a;font-style:italic}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}
+thead th{background:#e6a817;color:#fff;text-align:left;padding:7px 9px}
+td{border-bottom:1px solid #e8e2d0;padding:6px 9px;vertical-align:top}
+.label{display:inline-block;background:#f5edd8;border-radius:3px;padding:0 7px;font-size:12px;font-weight:600;color:#6b4e00;margin-right:6px}
+.flag{color:#1565c0;font-weight:600}
+.warn{background:#fff8e1;border-left:4px solid #e6a817;padding:9px 13px;margin:12px 0}
+.ok{background:#e8f5e9;border-left:4px solid #2e7d32;padding:9px 13px;margin:12px 0}
+ul,ol{margin:8px 0 8px 22px;padding:0}li{margin:3px 0}
+footer{margin-top:40px;color:#6a6a6a;font-size:13px;border-top:1px solid #e8e2d0;padding-top:10px}
+@media print{body{padding:0}pre{white-space:pre-wrap}h2,h3,pre,table,.warn,.ok,li{break-inside:avoid}}
+</style></head><body><main>
+<h1>Svita il Legno · F6 GitHub e GitHub Pages</h1><p class="sub">Repository locale pronto, workflow, passi di pubblicazione</p>
+
+<div class="ok"><b>Sintesi.</b> Il repository Git locale è pronto in <code>C:\dev\svita-il-legno</code> (ramo <code>main</code>, un commit con tutti i file, licenza MIT). <b>La pubblicazione su GitHub non è stata eseguita</b>: da qui non ho credenziali per GitHub e il repository <code>Auticad/svita-il-legno</code> non risulta raggiungibile pubblicamente (probabilmente non esiste ancora). Servono tre azioni tue (creare il repository vuoto, push, abilitare Pages); i comandi sono qui sotto.</div>
+
+<h2>1. Stato</h2>
+<table><thead><tr><th>Elemento</th><th>Stato</th></tr></thead><tbody>
+<tr><td>Repository Git locale</td><td>creato, ramo <code>main</code>, 89 file tracciati, un commit</td></tr>
+<tr><td>Licenza</td><td>MIT, titolare Pietro Cammise</td></tr>
+<tr><td>Repository su GitHub</td><td><b>non creato da me</b> (un accesso senza credenziali chiede il nome utente: il repository non è raggiungibile in forma pubblica)</td></tr>
+<tr><td>Workflow CI e Pages</td><td>scritti in <code>github-workflows/</code>; vanno copiati in <code>.github/workflows/</code> (la cartella <code>.github</code> è protetta per i miei strumenti remoti)</td></tr>
+<tr><td>GitHub Pages</td><td>build verificata in locale sotto <code>/svita-il-legno/</code>; pubblicazione non ancora avvenuta</td></tr>
+</tbody></table>
+
+<h2>2. Passi (circa cinque minuti)</h2>
+<ol>
+<li>Su GitHub crea un repository <b>vuoto</b> <code>svita-il-legno</code> sotto l'account Auticad, pubblico, senza README né licenza (ci sono già).</li>
+<li>Nel terminale, dalla cartella del progetto:</li>
+</ol>
+<pre><code>cd C:\dev\svita-il-legno
+mkdir .github\workflows
+copy github-workflows\*.yml .github\workflows\
+git add -A
+git commit -m "Attiva CI e Pages"
+git remote add origin https://github.com/Auticad/svita-il-legno.git
+git push -u origin main</code></pre>
+<ol start="3">
+<li>Su GitHub: <b>Settings &rarr; Pages &rarr; Source: GitHub Actions</b>. Il workflow <code>Pages</code> parte al push (o con <code>Run workflow</code>) e pubblica su <code>https://auticad.github.io/svita-il-legno/</code>.</li>
+</ol>
+<div class="warn"><b>Se il primo push fallisce per i file di blocco:</b> nella cartella <code>.git</code> ho dovuto rinominare due file di blocco lasciati dal commit (<code>stale-HEAD-lock</code> e <code>objects/stale-maintenance-lock</code>) e restano alcuni file temporanei <code>tmp_obj_*</code> in <code>.git/objects</code>: sono innocui e si possono cancellare a mano o con <code>git gc</code>.</div>
+
+<h2>3. Cosa controllare dopo il primo push</h2>
+<ul>
+<li>Scheda <b>Actions</b>: i lavori <code>backend</code>, <code>frontend</code> e <code>docker</code> di CI e il lavoro <code>Pages</code> devono essere verdi. È la prima esecuzione reale della costruzione dell'immagine Docker e dei workflow.</li>
+<li>Apri l'indirizzo di Pages da browser e dall'iPhone: il gioco deve partire senza backend (solver locale) e senza richieste a <code>/api</code>.</li>
+<li>Livelli Maestro (11&ndash;15): confronta l'intreccio con quanto vedi nelle immagini di <code>docs/img/</code>; ho ispezionato a fondo solo il livello 15 e a campione i livelli 4 e 14.</li>
+</ul>
+
+<h2>4. Possibili errori</h2>
+<table><thead><tr><th>Sintomo</th><th>Causa probabile</th></tr></thead><tbody>
+<tr><td>Pages: pagina bianca</td><td>base non corretta: la build deve essere <code>build:pages</code> (base <code>/svita-il-legno/</code>); il nome del repository deve essere esattamente <code>svita-il-legno</code></td></tr>
+<tr><td>Pages: errore di distribuzione</td><td>Source non impostata su GitHub Actions</td></tr>
+<tr><td>CI Docker: fallisce <code>HEALTHCHECK</code> o <code>wget</code></td><td>l'immagine Alpine non ha <code>wget</code> con il pacchetto scelto: sostituire con <code>curl</code> installato o con un controllo Java</td></tr>
+<tr><td>CI: azione non trovata</td><td>versione di un'azione non più disponibile: aggiornare il numero di versione</td></tr>
+</tbody></table>
+
+<footer>Svita il Legno · documentazione di fase · licenza MIT</footer></main></body></html>
