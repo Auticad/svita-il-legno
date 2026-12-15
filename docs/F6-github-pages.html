@@ -28,18 +28,59 @@ footer{margin-top:40px;color:#6a6a6a;font-size:13px;border-top:1px solid #e8e2d0
 </style></head><body><main>
 <h1>Svita il Legno · F6 GitHub e GitHub Pages</h1><p class="sub">Repository locale pronto, workflow, passi di pubblicazione</p>
 
-<div class="ok"><b>Sintesi.</b> Il repository Git locale è pronto in <code>C:\dev\svita-il-legno</code> (ramo <code>main</code>, un commit con tutti i file, licenza MIT). <b>La pubblicazione su GitHub non è stata eseguita</b>: da qui non ho credenziali per GitHub e il repository <code>Auticad/svita-il-legno</code> non risulta raggiungibile pubblicamente (probabilmente non esiste ancora). Servono tre azioni tue (creare il repository vuoto, push, abilitare Pages); i comandi sono qui sotto.</div>
+<div class="ok"><b>Sintesi.</b> La sezione 1 spiega perché si usa GitHub Actions per pubblicare. Il repository Git locale è pronto in <code>C:\dev\svita-il-legno</code> (ramo <code>main</code>, un commit con tutti i file, licenza MIT). Il push l'hai eseguito tu (da qui <code>git push</code> è bloccato). Il workflow Pages è fallito al primo avvio perché la sorgente di Pages non era ancora impostata su GitHub Actions: impostala e rilancia il workflow.</div>
 
-<h2>1. Stato</h2>
-<table><thead><tr><th>Elemento</th><th>Stato</th></tr></thead><tbody>
-<tr><td>Repository Git locale</td><td>creato, ramo <code>main</code>, 89 file tracciati, un commit</td></tr>
-<tr><td>Licenza</td><td>MIT, titolare Pietro Cammise</td></tr>
-<tr><td>Repository su GitHub</td><td><b>non creato da me</b> (un accesso senza credenziali chiede il nome utente: il repository non è raggiungibile in forma pubblica)</td></tr>
-<tr><td>Workflow CI e Pages</td><td>scritti in <code>github-workflows/</code>; vanno copiati in <code>.github/workflows/</code> (la cartella <code>.github</code> è protetta per i miei strumenti remoti)</td></tr>
-<tr><td>GitHub Pages</td><td>build verificata in locale sotto <code>/svita-il-legno/</code>; pubblicazione non ancora avvenuta</td></tr>
+<h2>1. Perché GitHub Actions</h2>
+<p><b>In breve:</b> il gioco non si può pubblicare così com'è. Il codice sorgente (TypeScript e React) va <i>compilato</i> in file che il browser capisce, e GitHub Actions è il modo con cui GitHub esegue questa compilazione al posto tuo, a ogni push, e pubblica il risultato.</p>
+
+<h3>1.1 Il problema</h3>
+<p>GitHub Pages è un servizio che serve file statici (HTML, CSS, JavaScript). Nel repository, però, non ci sono i file del gioco pronti: ci sono sorgenti <code>.ts</code> e <code>.tsx</code>, che nessun browser esegue direttamente. I file pubblicabili nascono solo dal comando <code>npm run build:pages</code>, che produce la cartella <code>frontend/dist</code> con la base <code>/svita-il-legno/</code> (i progetti su Pages vivono sotto <code>auticad.github.io/svita-il-legno/</code>, non alla radice). Quella cartella è volutamente esclusa da Git (<code>.gitignore</code>).</p>
+
+<h3>1.2 Le tre strade possibili</h3>
+<table><thead><tr><th>Strada</th><th>Come funziona</th><th>Pro</th><th>Contro</th></tr></thead><tbody>
+<tr><td><b>A. Deploy from a branch</b></td><td>Pages pubblica i file così come sono in un ramo (radice o cartella <code>/docs</code>)</td><td>Nessun workflow, zero configurazione</td><td>Con questo progetto pubblicherebbe il README e i sorgenti, non il gioco: la pagina non parte</td></tr>
+<tr><td><b>B. Branch con la build committata</b></td><td>Compili sul tuo PC e fai commit di <code>dist</code> (ad esempio in <code>/docs</code> o in un ramo <code>gh-pages</code>)</td><td>Funziona senza Actions; semplice da capire</td><td>File generati dentro la cronologia Git, rumore nei commit; se dimentichi di ricompilare il sito è diverso dal codice; il risultato dipende dalla versione di Node del tuo PC</td></tr>
+<tr><td><b>C. GitHub Actions</b></td><td>A ogni push una macchina pulita di GitHub installa le dipendenze, compila e pubblica <code>dist</code></td><td>Il sito corrisponde sempre al codice del ramo <code>main</code>; nessun file generato nel repository; build riproducibile (Node 22 fissato); stesso meccanismo della CI</td><td>Più parti in movimento (un file YAML da mantenere, versioni delle azioni da aggiornare); al primo avvio fallisce se Pages non è ancora impostato su Actions</td></tr>
+</tbody></table>
+<p>Ho scelto la strada C perché è quella che mantiene il repository pulito (solo sorgenti) e rende la pubblicazione automatica e ripetibile. La B è un'alternativa legittima per un progetto piccolo che aggiorni raramente; la A non è utilizzabile qui.</p>
+
+<h3>1.3 Cosa fa il workflow <code>pages.yml</code></h3>
+<table><thead><tr><th>Riga o passo</th><th>Significato</th></tr></thead><tbody>
+<tr><td><code>on: push (main)</code> e <code>workflow_dispatch</code></td><td>parte a ogni push su <code>main</code> e si può lanciare a mano dal pulsante <i>Run workflow</i></td></tr>
+<tr><td><code>permissions: pages: write, id-token: write</code></td><td>il workflow riceve solo i permessi che servono: leggere il codice, scrivere su Pages, e identificarsi presso Pages (token OIDC) per dimostrare che la pubblicazione viene da questo repository</td></tr>
+<tr><td><code>concurrency: pages</code></td><td>se fai due push ravvicinati, resta in corso solo l'ultimo: nessuna sovrapposizione di pubblicazioni</td></tr>
+<tr><td><code>actions/checkout</code></td><td>scarica il codice sulla macchina di GitHub</td></tr>
+<tr><td><code>actions/setup-node</code> (Node 22) e <code>npm ci</code></td><td>installa Node e le dipendenze esattamente come da <code>package-lock.json</code></td></tr>
+<tr><td><code>npm run build:pages</code></td><td>compila il gioco in <code>frontend/dist</code> senza backend, con base <code>/svita-il-legno/</code></td></tr>
+<tr><td><code>actions/configure-pages</code></td><td>legge le impostazioni di Pages del repository. <b>È lo step che ha fallito al primo avvio</b>, perché in quel momento Pages non era ancora abilitato con sorgente <i>GitHub Actions</i></td></tr>
+<tr><td><code>actions/upload-pages-artifact</code></td><td>impacchetta <code>frontend/dist</code> come artefatto di Pages</td></tr>
+<tr><td><code>actions/deploy-pages</code></td><td>pubblica l'artefatto e restituisce l'indirizzo della pagina</td></tr>
 </tbody></table>
 
-<h2>2. Passi (circa cinque minuti)</h2>
+<h3>1.4 Perché l'impostazione <i>Source = GitHub Actions</i> è obbligatoria</h3>
+<p>Nelle impostazioni di Pages la sorgente indica <i>chi</i> pubblica: un ramo (strada A o B) oppure un workflow (strada C). Con la sorgente su ramo, GitHub esegue un proprio processo interno, chiamato <code>pages build and deployment</code>, che pubblica i file del ramo senza passare dal tuo workflow. Per questo, dopo il primo push, nella scheda Actions comparivano due cose diverse: il workflow <code>Pages</code> (il mio, fallito) e <code>pages build and deployment</code> (quello di GitHub, riuscito ma inutile per il gioco).</p>
+<div class="warn"><b>Verifica dalle esecuzioni:</b> dopo il push, <code>CI</code> è risultata riuscita (backend, frontend e immagine Docker); <code>Pages</code> è fallita allo step <code>configure-pages</code> con il build già riuscito. Dalle impostazioni di Pages non posso leggere la sorgente: che fosse su ramo è una deduzione dal nome dell'esecuzione di GitHub.</div>
+
+<h3>1.5 Lo stesso meccanismo serve anche per la CI</h3>
+<p>Il file <code>ci.yml</code> usa lo stesso sistema per eseguire a ogni push i test del backend, i test e il build del frontend e la costruzione dell'immagine Docker. Questo è il secondo motivo per cui Actions è nel progetto: ogni modifica che rompe il gioco, il motore o l'immagine viene segnalata subito, su una macchina diversa dalla tua.</p>
+
+<h3>1.6 Costi e limiti</h3>
+<ul>
+<li>Per i repository pubblici i minuti di esecuzione dei runner standard di GitHub non sono addebitati (condizioni da confermare nella pagina di fatturazione di GitHub, che possono cambiare).</li>
+<li>Le versioni delle azioni (<code>@v4</code>, <code>@v5</code>) vanno aggiornate ogni tanto; è la manutenzione principale.</li>
+<li>Il sito pubblicato è sempre quello dell'ultimo push su <code>main</code> andato a buon fine: per tornare indietro si fa un nuovo commit, non una modifica sul sito.</li>
+</ul>
+
+<h2>2. Stato</h2>
+<table><thead><tr><th>Elemento</th><th>Stato</th></tr></thead><tbody>
+<tr><td>Repository su GitHub</td><td><code>Auticad/svita-il-legno</code> creato da te; push eseguito da te (commit "Attiva CI e Pages" sopra il commit iniziale)</td></tr>
+<tr><td>Licenza</td><td>MIT, titolare Pietro Cammise</td></tr>
+<tr><td>Workflow CI</td><td>attivo in <code>.github/workflows/</code>; prima esecuzione riuscita (backend, frontend, immagine Docker)</td></tr>
+<tr><td>Workflow Pages</td><td>prima esecuzione fallita allo step <code>configure-pages</code> perché Pages non era ancora su <i>GitHub Actions</i>; va rilanciato dopo aver impostato la sorgente</td></tr>
+<tr><td>Gioco online</td><td>da verificare dopo il rilancio: <code>https://auticad.github.io/svita-il-legno/</code></td></tr>
+</tbody></table>
+
+<h2>3. Passi eseguiti per la pubblicazione</h2>
 <ol>
 <li>Su GitHub crea un repository <b>vuoto</b> <code>svita-il-legno</code> sotto l'account Auticad, pubblico, senza README né licenza (ci sono già).</li>
 <li>Nel terminale, dalla cartella del progetto:</li>
@@ -56,17 +97,17 @@ git push -u origin main</code></pre>
 </ol>
 <div class="warn"><b>Se il primo push fallisce per i file di blocco:</b> nella cartella <code>.git</code> ho dovuto rinominare due file di blocco lasciati dal commit (<code>stale-HEAD-lock</code> e <code>objects/stale-maintenance-lock</code>) e restano alcuni file temporanei <code>tmp_obj_*</code> in <code>.git/objects</code>: sono innocui e si possono cancellare a mano o con <code>git gc</code>.</div>
 
-<h2>3. Cosa controllare dopo il primo push</h2>
+<h2>4. Cosa controllare dopo il push</h2>
 <ul>
 <li>Scheda <b>Actions</b>: i lavori <code>backend</code>, <code>frontend</code> e <code>docker</code> di CI e il lavoro <code>Pages</code> devono essere verdi. È la prima esecuzione reale della costruzione dell'immagine Docker e dei workflow.</li>
 <li>Apri l'indirizzo di Pages da browser e dall'iPhone: il gioco deve partire senza backend (solver locale) e senza richieste a <code>/api</code>.</li>
 <li>Livelli Maestro (11&ndash;15): confronta l'intreccio con quanto vedi nelle immagini di <code>docs/img/</code>; ho ispezionato a fondo solo il livello 15 e a campione i livelli 4 e 14.</li>
 </ul>
 
-<h2>4. Possibili errori</h2>
+<h2>5. Possibili errori</h2>
 <table><thead><tr><th>Sintomo</th><th>Causa probabile</th></tr></thead><tbody>
 <tr><td>Pages: pagina bianca</td><td>base non corretta: la build deve essere <code>build:pages</code> (base <code>/svita-il-legno/</code>); il nome del repository deve essere esattamente <code>svita-il-legno</code></td></tr>
-<tr><td>Pages: errore di distribuzione</td><td>Source non impostata su GitHub Actions</td></tr>
+<tr><td>Pages: il workflow fallisce allo step <code>configure-pages</code></td><td>Source non impostata su GitHub Actions al momento dell'esecuzione (è successo al primo push): impostala e rilancia il workflow</td></tr>
 <tr><td>CI Docker: fallisce <code>HEALTHCHECK</code> o <code>wget</code></td><td>l'immagine Alpine non ha <code>wget</code> con il pacchetto scelto: sostituire con <code>curl</code> installato o con un controllo Java</td></tr>
 <tr><td>CI: azione non trovata</td><td>versione di un'azione non più disponibile: aggiornare il numero di versione</td></tr>
 </tbody></table>

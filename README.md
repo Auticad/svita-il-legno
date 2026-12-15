@@ -1,8 +1,8 @@
 # Svita il Legno
 
 Rompicapo di viti e assi di legno: sposta le viti nei fori liberi, nell'ordine giusto, per far cadere tutti i pezzi.
-Una vite spostata resta bloccata, quindi esiste una sola strada vincente. Quindici livelli, dall'inizio facile ai
-cinque livelli "Maestro" con intreccio vero (A sopra B, B sopra C, C sopra A).
+Una vite spostata resta bloccata, quindi esiste una sola strada vincente. Venti livelli, dall'inizio facile ai
+livelli "Maestro" con intreccio vero (A sopra B, B sopra C, C sopra A).
 
 **Gioca online:** https://auticad.github.io/svita-il-legno/ (attivo dopo la prima pubblicazione su GitHub Pages)
 
@@ -12,7 +12,9 @@ cinque livelli "Maestro" con intreccio vero (A sopra B, B sopra C, C sopra A).
 
 ## Caratteristiche
 
-- Quindici livelli a difficoltà crescente (Facile, Medio, Difficile, Esperto, Maestro), con numero di pezzi crescente.
+- Venti livelli a difficoltà crescente (Facile, Medio, Difficile, Esperto, Maestro), con numero di pezzi crescente.
+- Stelle per livello (3 se vinci senza aiuti né correzioni) e sblocco progressivo: i livelli 1-6 sono sempre aperti, dal 7 in poi serve aver vinto il precedente.
+- App installabile (PWA): dopo il primo caricamento funziona anche offline; su iPhone si aggiunge dalla Home con Safari ("Condividi" > "Aggiungi alla schermata Home").
 - Tasto **Strada**: mostra la soluzione con frecce numerate. Dopo tre errori consecutivi arriva un suggerimento;
   se resti in un vicolo cieco il gioco propone di tornare all'ultimo punto da cui si poteva ancora vincere.
 - **Intreccio vero**: ordine di sovrapposizione per coppia di assi, anche ciclico.
@@ -28,7 +30,7 @@ cinque livelli "Maestro" con intreccio vero (A sopra B, B sopra C, C sopra A).
 | `backend/` | Spring Boot 3.4, Java 21, Maven: motore, solver, API REST, generatore di livelli |
 | `frontend/` | React 18 + Vite 5 + TypeScript: motore TS, gioco su canvas, test Vitest, collaudo end-to-end |
 | `tools/` | motore JavaScript di riferimento, generatori originali, script di verifica |
-| `docs/` | guide HTML delle fasi F0–F6 e immagini |
+| `docs/` | guide HTML delle fasi F0–F7 e immagini |
 | `Dockerfile`, `docker-compose.yml` | immagine unica (frontend compilato + backend) sulla porta 8090 |
 | `github-workflows/` | CI (backend, frontend, Docker) e pubblicazione su GitHub Pages: vanno copiati in `.github/workflows/` (vedi Pubblicazione) |
 
@@ -85,9 +87,11 @@ molto più lunghe, con scarto dei candidati con meno del 40% di mosse obbligate.
 
 ```bash
 cd backend  && mvn test                       # 15 test JUnit (parità con il motore JS, generatore, API, CORS)
-cd frontend && npm test                       # 21 test Vitest
-cd frontend && npm run build && python3 e2e/play_all.py            # gioca i 15 livelli con click reali (serve Playwright)
+cd frontend && npm test                       # 33 test Vitest (motore, stelle, sblocco)
+cd frontend && npm run build && python3 e2e/play_all.py            # gioca i 20 livelli con click reali (serve Playwright)
 cd frontend && npm run build:pages && python3 e2e/pages_check.py   # build Pages sotto /svita-il-legno/, nessuna chiamata a /api
+cd frontend && python3 e2e/progress_ui.py                          # stelle e sblocco progressivo con click reali
+cd frontend && npm run build:pages && python3 e2e/pwa_check.py /tmp/site   # PWA offline (il sito va copiato in /tmp/site/svita-il-legno/)
 node tools/check_levels.js levels/levels.json # rigioca la soluzione incorporata di ogni livello
 ```
 

@@ -1,4 +1,4 @@
-"""Verifica della build per GitHub Pages: servita sotto /svita-il-legno/, nessuna richiesta a /api, 15 livelli vinti.
+"""Verifica della build per GitHub Pages: servita sotto /svita-il-legno/, nessuna richiesta a /api, 20 livelli vinti.
 Uso: python3 e2e/pages_check.py [cartella_sito] [cartella_screenshot]"""
 import sys, subprocess, time, os
 from playwright.sync_api import sync_playwright
@@ -26,7 +26,7 @@ try:
                 if not pg.evaluate("__sp.busy()"): return
                 pg.wait_for_timeout(80)
         def hxy(h): return pg.evaluate(f"(()=>{{const h=__sp.LD().holes[{h}];return __sp.toScreen(h.x,h.y)}})()")
-        for lvl in range(1, 16):
+        for lvl in range(1, pg.evaluate("__sp.levelCount()") + 1):
             pg.evaluate(f"__sp.startLevel({lvl})"); pg.wait_for_timeout(300)
             sol = pg.evaluate("__sp.LV().sol")
             if shots and lvl in (4, 14):

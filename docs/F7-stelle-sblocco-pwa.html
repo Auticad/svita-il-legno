@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Svita il Legno · F7 Stelle, sblocco, PWA, nuovi livelli</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{background:#fff;color:#222;font-family:'IBM Plex Sans',-apple-system,'Segoe UI',sans-serif;line-height:1.6;margin:0;padding:32px 20px 60px}
+main{max-width:860px;margin:0 auto}
+h1{font-size:30px;margin:0 0 4px;color:#222}
+.sub{color:#6a6a6a;margin:0 0 24px}
+h2{color:#e6a817;border-bottom:2px solid #e6a817;padding-bottom:4px;margin:34px 0 12px;font-size:21px}
+h3{margin:22px 0 6px;font-size:16.5px}
+p{margin:8px 0}
+code{font-family:'IBM Plex Mono',Consolas,monospace;background:#f0ede8;color:#8b4513;padding:1px 5px;border-radius:3px;font-size:.92em}
+pre{font-family:'IBM Plex Mono',Consolas,monospace;background:#fffdf0;border-left:3px solid #e6a817;padding:12px 14px;overflow-x:auto;font-size:13px;line-height:1.5;margin:10px 0}
+pre code{background:none;color:#222;padding:0}
+.k{color:#b8860b;font-weight:bold}.s{color:#2e7d32}.n{color:#b85c00}.v{color:#6a1b9a;font-style:italic}.c{color:#6a6a6a;font-style:italic}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}
+thead th{background:#e6a817;color:#fff;text-align:left;padding:7px 9px}
+td{border-bottom:1px solid #e8e2d0;padding:6px 9px;vertical-align:top}
+.label{display:inline-block;background:#f5edd8;border-radius:3px;padding:0 7px;font-size:12px;font-weight:600;color:#6b4e00;margin-right:6px}
+.flag{color:#1565c0;font-weight:600}
+.warn{background:#fff8e1;border-left:4px solid #e6a817;padding:9px 13px;margin:12px 0}
+.ok{background:#e8f5e9;border-left:4px solid #2e7d32;padding:9px 13px;margin:12px 0}
+ul,ol{margin:8px 0 8px 22px;padding:0}li{margin:3px 0}
+footer{margin-top:40px;color:#6a6a6a;font-size:13px;border-top:1px solid #e8e2d0;padding-top:10px}
+@media print{body{padding:0}pre{white-space:pre-wrap}h2,h3,pre,table,.warn,.ok,li{break-inside:avoid}}
+</style></head><body><main>
+<h1>Svita il Legno · F7 Stelle, sblocco, PWA, nuovi livelli</h1><p class="sub">Rifinitura di gioco: progressione, uso offline su iPhone, cinque livelli in più</p>
+
+<div class="ok"><b>Sintesi.</b> Il gioco ha ora <b>20 livelli</b> (5 nuovi Maestro generati dal generatore Java), <b>stelle per livello</b> (da 1 a 3, in base a quanti aiuti e correzioni usi) e <b>sblocco progressivo</b> dal livello 7. È anche una <b>PWA</b>: dopo il primo caricamento si apre offline e su iPhone si può aggiungere alla schermata Home. Tutti i controlli automatici sono verdi (15 JUnit, 33 Vitest, 20/20 livelli vinti con click reali, Pages senza chiamate a <code>/api</code>, avvio offline verificato in Chromium). Non ho potuto provare Safari su iPhone.</div>
+
+<h2>1. Stelle per livello</h2>
+<p>La stella non misura "quanto sei veloce" (non c'è timer, per tua scelta) né quante mosse hai fatto: la soluzione è unica, quindi un confronto con il numero di mosse ottimo non distingue nessuno. Misura invece <b>come hai giocato</b>.</p>
+<table><thead><tr><th>Stelle</th><th>Condizione</th></tr></thead><tbody>
+<tr><td>★★★</td><td>nessun aiuto (né Strada mostrata né lampadina) e nessuna correzione</td></tr>
+<tr><td>★★☆</td><td>nessun aiuto e al massimo 3 correzioni</td></tr>
+<tr><td>★☆☆</td><td>in tutti gli altri casi (aiuto usato, oppure più di 3 correzioni)</td></tr>
+</tbody></table>
+<ul>
+<li><b>Correzione</b> = un annulla, un ritorno a un punto utile, un riavvia.</li>
+<li><b>Aiuto</b> = aver mostrato la Strada o usato il suggerimento (lampadina).</li>
+<li>Per ogni livello si conserva il <b>massimo</b> delle stelle: rigiocare e fare peggio non le toglie.</li>
+<li>Il conteggio ricomincia quando avvii un livello, ma <b>non</b> quando riavvii lo stesso livello: altrimenti "riavvia" azzererebbe le correzioni.</li>
+<li>Le stelle compaiono nella scheda di vittoria (con una riga di spiegazione) e nel menu accanto alle mosse.</li>
+</ul>
+<div class="warn"><b>Scelta mia da confermare.</b> Le soglie (0 e 3 correzioni) sono una mia ipotesi ragionevole, non un dato: nei livelli lunghi 3 correzioni sono poche. Sono in <code>frontend/src/progress.ts</code> (<code>starsFor</code>) e si cambiano in una riga, con i test in <code>tests/progress.test.ts</code>.</div>
+
+<h2>2. Sblocco progressivo</h2>
+<p>Hai chiesto lo sblocco "dal livello difficile in poi". L'ho interpretato così: i livelli <b>1-6</b> (Facile e Medio) sono sempre aperti; dal <b>7</b> (primo Difficile) ogni livello si apre quando hai vinto il precedente. I livelli chiusi sono visibili nel menu, opachi, con la scritta "Vinci il N per sbloccare".</p>
+<pre><code><span class="k">export const</span> <span class="v">FREE_UP_TO</span> = <span class="n">6</span>;
+<span class="k">export function</span> isUnlocked(id, best) {
+  <span class="k">return</span> id &lt;= FREE_UP_TO || best[id - <span class="n">1</span>] !== <span class="k">undefined</span>;
+}</code></pre>
+<ul>
+<li>I progressi stanno nel <code>localStorage</code> del browser: ogni dispositivo (e ogni installazione PWA su iPhone) ha i suoi.</li>
+<li>Chi aveva già progressi salvati li mantiene; le stelle partono vuote per i livelli già vinti finché non li rigioca.</li>
+<li><b>Il pulsante "Gioca" del menu</b>, se il livello corrente è già vinto, passa al primo livello non ancora vinto, che per costruzione è sempre aperto.</li>
+<li>Limite: è una barriera di comodo, non di sicurezza: chi vuole può azzerare i progressi dal menu o cancellare i dati del sito.</li>
+</ul>
+
+<h2>3. Cinque nuovi livelli (16-20)</h2>
+<p>Generati con la riga di comando Java della F3, ordinati per difficoltà crescente. Tutti hanno <b>7 assi</b>, almeno un ciclo di intreccio vero e due fori liberi iniziali. La difficoltà è stimata dalla quota di <b>mosse obbligate</b> lungo la strada vincente (passi in cui esiste una sola mossa che non porta a un vicolo cieco).</p>
+<table><thead><tr><th>Livello</th><th>Viti</th><th>Mosse</th><th>Obbligate</th><th>Cicli</th></tr></thead><tbody>
+<tr><td>16 Cappio</td><td>16</td><td>16</td><td>10 (62%)</td><td>1</td></tr>
+<tr><td>17 Fune</td><td>15</td><td>15</td><td>10 (67%)</td><td>1</td></tr>
+<tr><td>18 Cordame</td><td>16</td><td>16</td><td>11 (69%)</td><td>1</td></tr>
+<tr><td>19 Matassa</td><td>15</td><td>15</td><td>11 (73%)</td><td>1</td></tr>
+<tr><td>20 Ragnatela</td><td>16</td><td>16</td><td>12 (75%)</td><td>2</td></tr>
+</tbody></table>
+<div class="warn"><b>Limite onesto.</b> Avevo previsto livelli più grandi (8-9 assi, fino a 23 viti), ma la ricerca non ne ha trovati di validi: con 8 assi e vincoli di intreccio, anche 300&nbsp;000 iterazioni non hanno prodotto nessun candidato ammesso, e con 9 assi nemmeno con 120&nbsp;000. Quindi i nuovi livelli hanno <b>dimensione simile al 15</b> (18 mosse) e la loro difficoltà viene dalla struttura, non dal numero di pezzi. Il solver li risolve in poche centinaia di nodi (62-1508), quindi per una macchina sono facili: quanto lo siano per una persona <b>non l'ho misurato</b>, lo dirà il gioco vero.</div>
+<p>Le immagini mostrano il livello 20 (<code>docs/img/livello20.png</code>) e il menu con i livelli chiusi (<code>docs/img/menu_blocchi.png</code>).</p>
+<p>Per aggiungerne altri: genera con <code>GeneratorCli</code>, aggiungi il livello a <code>levels/levels.json</code> con il prossimo id, rigenera <code>levels/parity.json</code> con <code>node tools/make_parity.js</code> e aggiorna il numero atteso in <code>frontend/tests/engine.test.ts</code>.</p>
+
+<h2>4. PWA: uso offline e installazione</h2>
+<h3>4.1 Cosa c'è</h3>
+<table><thead><tr><th>File</th><th>Funzione</th></tr></thead><tbody>
+<tr><td><code>public/manifest.webmanifest</code></td><td>nome, colori (#0c1e3f), modalità a schermo intero, icone 192/512 e icona "maskable"; percorsi relativi, quindi vale sia in locale sia sotto <code>/svita-il-legno/</code></td></tr>
+<tr><td><code>public/sw.js</code></td><td>service worker: all'installazione salva pagina, icone e file JavaScript/CSS generati dalla build</td></tr>
+<tr><td><code>public/icons/*</code></td><td>icone generate (tavole incrociate e vite su fondo blu)</td></tr>
+<tr><td><code>index.html</code></td><td>collegamento al manifest e meta per iOS (schermo intero, icona di Home)</td></tr>
+<tr><td><code>src/main.tsx</code></td><td>registra il service worker solo nella build di produzione</td></tr>
+</tbody></table>
+<h3>4.2 Strategia di cache</h3>
+<ul>
+<li><b>Pagina</b>: prima la rete, e se manca la copia salvata. Così, quando c'è connessione, vedi sempre la versione pubblicata.</li>
+<li><b>File statici</b> (nomi con codice nella build): prima la copia salvata, aggiornata in secondo piano.</li>
+<li><b><code>/api/</code> e altri siti</b>: non intercettati. Su Pages il gioco non usa il backend, quindi offline non serve.</li>
+<li>Con un nuovo rilascio il nome dei file generati cambia, e il nuovo service worker (cambia il contenuto di <code>sw.js</code>) salva i nuovi file. Se un giorno cambiassi solo file senza nome a codice (le icone), incrementa <code>CACHE</code> (<code>svita-il-legno-v1</code> → <code>v2</code>).</li>
+</ul>
+<h3>4.3 Installare su iPhone</h3>
+<ol>
+<li>Apri l'indirizzo di GitHub Pages con <b>Safari</b> (non da altri browser) e aspetta che il gioco si carichi.</li>
+<li>Tocca <b>Condividi</b> e poi <b>Aggiungi alla schermata Home</b>.</li>
+<li>Apri l'icona: il gioco parte a schermo intero e, dopo il primo caricamento online, anche senza rete.</li>
+</ol>
+<div class="warn"><b>Da sapere su iOS.</b> L'installazione dalla Home ha un archivio di dati <b>separato</b> da Safari: i progressi già fatti in Safari non si trasferiscono. Inoltre iOS può cancellare i dati di un sito non usato per diverse settimane. E per vedere una nuova versione serve aprire l'app una volta con connessione.</div>
+
+<h2>5. Verifiche eseguite</h2>
+<table><thead><tr><th>Controllo</th><th>Esito</th></tr></thead><tbody>
+<tr><td>JUnit (parità JS/Java su 20 livelli, generatore, API, CORS)</td><td>15 test, 0 errori</td></tr>
+<tr><td>Vitest (motore, stelle, sblocco)</td><td>33 test, 0 errori</td></tr>
+<tr><td>TypeScript strict</td><td>nessun errore</td></tr>
+<tr><td><code>play_all.py</code>, click reali del mouse</td><td>20/20 livelli vinti con le mosse attese, 0 errori in console</td></tr>
+<tr><td><code>pages_check.py</code> (build Pages sotto <code>/svita-il-legno/</code>)</td><td>20/20, richieste a <code>/api</code>: nessuna, risposte ≥ 400: nessuna</td></tr>
+<tr><td><code>progress_ui.py</code> (nuovo)</td><td>1-6 aperti e 7-20 chiusi; 3 stelle senza aiuti, 1 stella con Strada; vinto il 6 si apre il 7 e non l'8; persistenza dopo ricarica; livello chiuso non si avvia</td></tr>
+<tr><td><code>pwa_check.py</code> (nuovo)</td><td>manifest valido e icone raggiungibili; service worker attivo; JS e CSS in cache; <b>offline</b>: la pagina si carica e il livello 1 si avvia</td></tr>
+</tbody></table>
+<p><b>Non verificato:</b> Safari su iPhone reale (installazione, schermo intero, comportamento della cache), e la qualità visiva dei livelli 16-20 oltre a un controllo a campione (16, 18, 20).</p>
+
+<h2>6. Cosa fare ora</h2>
+<ol>
+<li>Dal terminale del tuo computer, nella cartella <code>C:\dev\svita-il-legno</code>: <code>git add -A</code>, <code>git commit -m "F7: stelle, sblocco, PWA, livelli 16-20"</code>, <code>git push</code>. Da questo ambiente non posso fare il push.</li>
+<li>L'azione <i>Pages</i> ripubblica da sola il sito (nessun workflow è cambiato in questa fase, quindi non serve ricopiare nulla in <code>.github/</code>).</li>
+<li>Apri il sito aggiornato, poi aggiungilo alla Home dell'iPhone.</li>
+</ol>
+
+<footer>Svita il Legno · documentazione di fase · licenza MIT</footer></main></body></html>

@@ -11,8 +11,8 @@ const parity = JSON.parse(readFileSync('../levels/parity.json', 'utf8')) as {
 }[];
 
 describe('motore TypeScript', () => {
-  it('ha 15 livelli, di cui almeno 5 con intreccio', () => {
-    expect(levels.length).toBe(15);
+  it('ha 20 livelli, di cui almeno 5 con intreccio', () => {
+    expect(levels.length).toBe(20);
     expect(levels.filter((l) => l.over && l.over.length).length).toBeGreaterThanOrEqual(5);
   });
 

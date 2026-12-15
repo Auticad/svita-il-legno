@@ -32,6 +32,8 @@ export function WinCard() {
     <div id="win" className="ov">
       <div className="card2">
         <h1 id="winTitle">Ben fatto!</h1>
+        <div className="winStars" id="winStars" aria-label="Stelle ottenute">★★★</div>
+        <div className="stars" id="winStarsSub" />
         <div className="big" id="winMoves">0</div>
         <div className="stars" id="winSub">mosse</div>
         <div className="row">

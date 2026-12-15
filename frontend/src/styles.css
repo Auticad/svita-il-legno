@@ -71,3 +71,8 @@ button{font-family:inherit;cursor:pointer}
 .big{font-size:44px;font-weight:900;color:#ffe9a0;text-shadow:0 3px 0 #000;margin:6px 0 2px}
 .stars{font-size:13px;color:#9cc3ff;margin-bottom:14px}
 .lv .tag{font-size:9px;font-weight:800;letter-spacing:.4px;color:#7a4b00;text-transform:uppercase}
+
+.winStars{font-size:44px;letter-spacing:6px;color:#ffd24a;text-shadow:0 3px 0 #a86c08;line-height:1}
+#winStarsSub{margin:4px 0 6px}
+.lv.locked{opacity:.55;filter:grayscale(.8);box-shadow:0 4px 0 #6f7b8a;cursor:default}
+.lv.locked:active{transform:none;box-shadow:0 4px 0 #6f7b8a}

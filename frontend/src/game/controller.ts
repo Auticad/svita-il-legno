@@ -7,6 +7,7 @@ import {
 import type { Level, LevelData, Move, State } from '../engine/types';
 import { buildPatches, type Patch } from '../engine/weave';
 import { LEVELS, TIER_NAMES } from '../levels';
+import { isUnlocked, starText, starsFor, type Attempt, type Progress } from '../progress';
 import { ensureAudio, isMuted, setMuted, sfx, vib } from './audio';
 import { LocalSolveQueue, RemoteSolver, type SolveResult } from './solving';
 import {
@@ -29,7 +30,6 @@ interface Particle { x: number; y: number; vx: number; vy: number; r: number; vr
 interface Timer { at: number; fn: () => void }
 interface Drag { id: number; sx: number; sy: number; x: number; y: number; moved: boolean }
 interface Solve { status: SolveResult['status']; path: Move[] | null; key: number }
-interface Progress { best: Record<number, number>; last: number }
 type Hit = { i: number; blocked: boolean; moved?: boolean } | null;
 
 const now = (): number => performance.now();
@@ -40,7 +40,7 @@ function loadProg(): Progress {
     const o = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Progress | null;
     if (o && o.best) return o;
   } catch { /* storage non disponibile */ }
-  return { best: {}, last: 1 };
+  return { best: {}, last: 1, stars: {} };
 }
 
 export class GameController {
@@ -63,6 +63,7 @@ export class GameController {
   private drag: Drag | null = null;
   private hintAnim: { f: number; t: number; t0: number } | null = null;
   private showRoute = false;
+  private attempt: Attempt = { retries: 0, aids: 0 };
   private errStreak = 0; private idleStuck = false; private lastAct = 0;
   private pendingMove = false; private pendingHint = false; private won = false;
   private levelId = 1; private prevLen: number | null = null;
@@ -211,8 +212,9 @@ export class GameController {
   }
 
   // ---------- livello ----------
-  startLevel(id: number): void {
+  startLevel(id: number, keepAttempt = false): void {
     this.cancelJobs();
+    if (!keepAttempt || id !== this.levelId) this.attempt = { retries: 0, aids: 0 };
     this.levelId = id; this.LV = LEVELS[id - 1]; this.LD = prepare(this.LV);
     this.patches = buildPatches(this.LD);
     this.screws = [];
@@ -331,7 +333,8 @@ export class GameController {
 
   private rewindNow = (): void => {
     if (this.rewindTarget < 0) return;
-    if (this.rewindTarget === 0 && this.states.length <= 1) { this.startLevel(this.levelId); return; }
+    this.attempt.retries++;
+    if (this.rewindTarget === 0 && this.states.length <= 1) { this.startLevel(this.levelId, true); return; }
     this.states.length = this.rewindTarget + 1; this.restoreSnap(this.states[this.rewindTarget]);
     this.refreshLogic(); this.syncVisualsInstant(); this.timers = []; this.selected = -1; this.drag = null; this.hintAnim = null;
     this.errStreak = 0; this.idleStuck = false; this.pendingMove = false; this.hideDead(); this.deadDismissed = new Set();
@@ -359,7 +362,7 @@ export class GameController {
     const cs = this.curSolve;
     if (cs && cs.status === 'solved' && cs.path && cs.path.length) {
       const [f, t] = cs.path[0];
-      this.hintAnim = { f, t, t0: now() };
+      this.hintAnim = { f, t, t0: now() }; this.attempt.aids++;
       this.errStreak = 0; this.idleStuck = false; this.lastAct = now(); sfx.hint();
       this.toast('Sposta la vite evidenziata nel foro indicato'); this.updateHintUI(); return;
     }
@@ -402,6 +405,7 @@ export class GameController {
   private undo(): void {
     if (this.busy()) return;
     if (this.states.length <= 1) { this.toast('Nessuna mossa da annullare'); return; }
+    this.attempt.retries++;
     this.states.pop(); this.restoreSnap(this.states[this.states.length - 1]);
     this.refreshLogic(); this.syncVisualsInstant(); this.timers = []; this.selected = -1; this.drag = null; this.hintAnim = null; this.pendingMove = false; this.hideDead();
     this.onStateChanged(); this.updateHUD(); sfx.select(); this.lastAct = now();
@@ -547,7 +551,7 @@ export class GameController {
     const cs = this.curSolve;
     if (!cs || cs.status === 'running') { this.toast('Calcolo della strada in corso…'); return; }
     if (cs.status !== 'solved' || !cs.path || !cs.path.length) { this.toast("Da questa posizione non c'è una strada: torna indietro"); sfx.error(); return; }
-    this.showRoute = true; this.$('bHole').classList.add('glow'); sfx.hint();
+    this.showRoute = true; this.attempt.aids++; this.$('bHole').classList.add('glow'); sfx.hint();
     this.toast("Strada: i numeri indicano l'ordine delle mosse. Tocca ancora il tasto per nasconderla.", 3200);
   }
 
@@ -727,11 +731,14 @@ export class GameController {
         b.appendChild(makeThumb(lv.shapes, 150));
         const lab = document.createElement('div'); lab.className = 'lab'; lab.textContent = id + ' · ' + lv.name; b.appendChild(lab);
         const sm = document.createElement('small');
-        sm.textContent = this.prog.best[id] !== undefined ? this.prog.best[id] + ' mosse' : lv.shapes.length + ' pezzi';
+        const open = isUnlocked(id, this.prog.best), st = this.prog.stars?.[id];
+        sm.textContent = !open ? 'Vinci il ' + (id - 1) + ' per sbloccare'
+          : this.prog.best[id] !== undefined ? (st ? starText(st) + ' · ' : '') + this.prog.best[id] + ' mosse' : lv.shapes.length + ' pezzi';
         b.appendChild(sm);
         if (this.prog.best[id] !== undefined) b.classList.add('done');
         if (id === this.levelId) b.classList.add('cur');
-        b.onclick = () => { this.closeMenu(); this.startLevel(id); };
+        if (!open) { b.classList.add('locked'); b.disabled = true; b.setAttribute('aria-label', 'Livello ' + id + ' bloccato'); }
+        else b.onclick = () => { this.closeMenu(); this.startLevel(id); };
         gd.appendChild(b);
       }
       box.appendChild(gd);
@@ -746,7 +753,12 @@ export class GameController {
     const mv = this.states.length - 1, old = this.prog.best[this.levelId];
     const rec = old === undefined || mv < old;
     if (rec) this.prog.best[this.levelId] = mv;
+    const stars = starsFor(this.attempt);
+    const prevStars = this.prog.stars?.[this.levelId] ?? 0;
+    this.prog.stars = { ...(this.prog.stars ?? {}), [this.levelId]: Math.max(prevStars, stars) };
     this.saveProg();
+    this.$('winStars').textContent = starText(stars);
+    this.$('winStarsSub').textContent = stars === 3 ? 'Senza aiuti né correzioni' : stars === 2 ? 'Con qualche correzione' : this.attempt.aids > 0 ? 'Con aiuto' : 'Con molte correzioni';
     this.$('winMoves').textContent = String(mv); this.$('winTitle').textContent = 'Ben fatto!';
     this.$('winSub').textContent = old === undefined ? 'mosse · primo completamento' : rec ? 'mosse · nuovo record (prima ' + old + ')' : 'mosse · record ' + old;
     this.$('btnNext').textContent = this.levelId >= LEVELS.length ? 'Fine' : 'Avanti';
@@ -775,9 +787,9 @@ export class GameController {
         window.setTimeout(() => { this.resetArm = 0; b.textContent = 'Azzera progressi'; }, 3000);
         return;
       }
-      this.resetArm = 0; b.textContent = 'Azzera progressi'; this.prog = { best: {}, last: 1 }; this.saveProg(); this.buildMenu();
+      this.resetArm = 0; b.textContent = 'Azzera progressi'; this.prog = { best: {}, last: 1, stars: {} }; this.saveProg(); this.buildMenu();
     });
-    click('bRestart', () => { ensureAudio(); if (this.LV) this.startLevel(this.levelId); });
+    click('bRestart', () => { ensureAudio(); if (this.LV) { this.attempt.retries++; this.startLevel(this.levelId, true); } });
     click('bHole', () => { ensureAudio(); this.toggleRoute(); });
     click('bHint', () => { ensureAudio(); this.useHint(); });
     click('bUndo', () => { ensureAudio(); this.undo(); });
@@ -813,7 +825,7 @@ export class GameController {
       startLevel: (id: number) => this.startLevel(id), doMove: (f: number, t: number) => this.doMove(f, t),
       legal: () => this.LG, toScreen: (x: number, y: number) => ({ x: this.ox + x * this.scale, y: this.oy + y * this.scale }),
       states: () => this.states, busy: () => this.busy(), V: () => this.V, screws: () => this.screws, errs: () => this.errStreak,
-      hintReady: () => this.hintReady(), patches: () => this.patches
+      hintReady: () => this.hintReady(), patches: () => this.patches, levelCount: () => LEVELS.length
     };
   }
 }

@@ -24,7 +24,7 @@ try:
                 if not pg.evaluate("__sp.busy()"): return
                 pg.wait_for_timeout(80)
         def hxy(h): return pg.evaluate(f"(()=>{{const h=__sp.LD().holes[{h}];return __sp.toScreen(h.x,h.y)}})()")
-        levels = ids or list(range(1, 16))
+        levels = ids or list(range(1, pg.evaluate("__sp.levelCount()") + 1))
         for lvl in levels:
             pg.evaluate(f"__sp.startLevel({lvl})"); pg.wait_for_timeout(300)
             sol = pg.evaluate("__sp.LV().sol")
