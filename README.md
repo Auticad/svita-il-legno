@@ -1,10 +1,10 @@
 # Svita il Legno
 
+**Gioca online:** <https://auticad.github.io/svita-il-legno/> (si installa anche come app su iPhone, vedi sotto)
+
 Rompicapo di viti e assi di legno: sposta le viti nei fori liberi, nell'ordine giusto, per far cadere tutti i pezzi.
 Una vite spostata resta bloccata, quindi esiste una sola strada vincente. Venti livelli, dall'inizio facile ai
 livelli "Maestro" con intreccio vero (A sopra B, B sopra C, C sopra A).
-
-**Gioca online:** https://auticad.github.io/svita-il-legno/ (attivo dopo la prima pubblicazione su GitHub Pages)
 
 | Menu | Livello 14 · Maestro con la "Strada" |
 |---|---|
@@ -32,7 +32,7 @@ livelli "Maestro" con intreccio vero (A sopra B, B sopra C, C sopra A).
 | `tools/` | motore JavaScript di riferimento, generatori originali, script di verifica |
 | `docs/` | guide HTML delle fasi F0–F7 e immagini |
 | `Dockerfile`, `docker-compose.yml` | immagine unica (frontend compilato + backend) sulla porta 8090 |
-| `github-workflows/` | CI (backend, frontend, Docker) e pubblicazione su GitHub Pages: vanno copiati in `.github/workflows/` (vedi Pubblicazione) |
+| `github-workflows/` | copia di riferimento dei workflow di CI (backend, frontend, Docker) e di pubblicazione su GitHub Pages, già attivi in `.github/workflows/` |
 
 ## Avvio rapido
 
@@ -56,6 +56,8 @@ La build statica per GitHub Pages è `npm run build:pages` (cartella `frontend/d
 
 ## Pubblicazione su GitHub e Pages
 
+CI e Pages sono attivi: a ogni push su `main` i workflow in `.github/workflows/` (`ci.yml`, `pages.yml`) eseguono i test e pubblicano il gioco. Per ripetere la procedura in un repository nuovo:
+
 ```bash
 mkdir -p .github/workflows && cp github-workflows/*.yml .github/workflows/   # attiva CI e Pages
 git add -A && git commit -m "Attiva CI e Pages"
@@ -63,7 +65,7 @@ git remote add origin https://github.com/Auticad/svita-il-legno.git          # r
 git push -u origin main
 ```
 
-Poi su GitHub: Settings, Pages, Source = GitHub Actions. Il gioco comparirà su `https://auticad.github.io/svita-il-legno/`.
+Poi su GitHub: Settings, Pages, Source = GitHub Actions. Il gioco compare su `https://auticad.github.io/<utente>/<repository>/`; per questo repository è <https://auticad.github.io/svita-il-legno/>.
 
 ## Generatore di livelli
 
